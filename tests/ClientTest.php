@@ -172,6 +172,37 @@ final class ClientTest extends TestCase
         self::assertSame('%PDF-1.4', $this->client()->invoices()->pdfContents(1));
     }
 
+    public function testSegmentsAndCustomFields(): void
+    {
+        $this->http->push(200, ['success' => true, 'data' => ['types' => []]]);
+        $this->http->push(200, ['success' => true, 'data' => ['id' => 4, 'code' => '1001', 'name' => 'Fjordveien 12', 'archived' => false]]);
+        $this->http->push(200, ['success' => true, 'data' => ['fields' => []]]);
+
+        $client = $this->client();
+        $client->segments()->list();
+        $value = $client->segments()->saveValue('avdeling øst', ['code' => '1001', 'name' => 'Fjordveien 12']);
+        $client->customFields();
+
+        self::assertSame('https://api.kumpara.no/v1/segments', $this->http->requests[0]['url']);
+        self::assertSame('https://api.kumpara.no/v1/segments/avdeling%20%C3%B8st/values', $this->http->requests[1]['url']);
+        self::assertSame('1001', $value['code']);
+        self::assertSame('https://api.kumpara.no/v1/custom-fields', $this->http->requests[2]['url']);
+    }
+
+    public function testExportWithSegmentFilterAndCsv(): void
+    {
+        $csv = "\u{FEFF}Fakturanr.;Type\r\n1000;Faktura\r\n";
+        $this->http->push(200, ['success' => true, 'data' => ['filename' => 'fakturaer.csv', 'contentType' => 'text/csv', 'size' => strlen($csv), 'base64' => base64_encode($csv), 'count' => 1]]);
+        $this->http->push(200, ['success' => true, 'data' => ['by' => 'prosjekt', 'rows' => []]]);
+
+        $client = $this->client();
+        self::assertSame($csv, $client->invoices()->exportCsv(['segments' => ['prosjekt' => '1001'], 'lines' => true, 'from' => '2026-01-01']));
+        $client->invoices()->sums('prosjekt', '2026-01-01');
+
+        self::assertSame('https://api.kumpara.no/v1/invoices/export?segments%5Bprosjekt%5D=1001&lines=1&from=2026-01-01', $this->http->requests[0]['url']);
+        self::assertSame('https://api.kumpara.no/v1/invoices/sums?by=prosjekt&from=2026-01-01', $this->http->requests[1]['url']);
+    }
+
     public function testTestMode(): void
     {
         self::assertTrue($this->client()->isTestMode());
