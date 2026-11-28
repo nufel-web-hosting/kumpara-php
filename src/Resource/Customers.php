@@ -28,7 +28,11 @@ final class Customers extends Resource
      *
      * @param array{type: 'company'|'person', name: string, orgNumber?: string, email?: string, address?: string,
      *     postalCode?: string, city?: string, country?: string, contactName?: string, phone?: string, note?: string,
-     *     externalRef?: string} $customer
+     *     externalRef?: string, paymentTermsDays?: ?int, buyerReference?: ?string, orderReferenceRequired?: bool,
+     *     accountingCost?: ?string, delivery?: ?array, headerText?: ?string, invoiceNote?: ?string,
+     *     segments?: array<string, string>, customFields?: array<string, string>} $customer
+     *     The defaults (paymentTermsDays ... segments) fill the empty fields of this customer's invoices; left out,
+     *     they keep their value.
      */
     public function create(array $customer): array
     {

@@ -9,6 +9,7 @@ use Kumpara\Exception\ConnectionException;
 use Kumpara\Resource\Customers;
 use Kumpara\Resource\Invoices;
 use Kumpara\Resource\Products;
+use Kumpara\Resource\Segments;
 use Kumpara\Resource\Tenants;
 use Kumpara\Transport\CurlTransport;
 use Kumpara\Transport\Transport;
@@ -24,7 +25,7 @@ use Kumpara\Transport\Transport;
  */
 final class Client
 {
-    public const VERSION = '0.1.0';
+    public const VERSION = '0.2.0';
     public const DEFAULT_BASE_URL = 'https://api.kumpara.no/v1';
 
     private const MAX_RETRY_WAIT = 10;   // seconds; a longer Retry-After is thrown to the caller
@@ -57,7 +58,8 @@ final class Client
         }
 
         $this->apiKey = trim($apiKey);
-        $this->baseUrl = rtrim($options['base_url'] ?? self::DEFAULT_BASE_URL, '/');
+        // KUMPARA_BASE_URL: a local or staging API (development only)
+        $this->baseUrl = rtrim($options['base_url'] ?? ((string)getenv('KUMPARA_BASE_URL') ?: self::DEFAULT_BASE_URL), '/');
         $this->tenantId = $options['tenant_id'] ?? null;
         $this->timeout = $options['timeout'] ?? 30;
         $this->maxRetries = max(0, $options['max_retries'] ?? 2);
@@ -102,6 +104,18 @@ final class Client
     public function tenants(): Tenants
     {
         return new Tenants($this);
+    }
+
+    /** The account's own fields (up to 3): ['fields' => [['slot', 'key', 'label', 'type', 'options', 'printed']]] */
+    public function customFields(): array
+    {
+        return $this->request('GET', '/custom-fields');
+    }
+
+    /** The account's own lists (Prosjekt, Avdeling ...): codes for `segments` on invoices and customers. */
+    public function segments(): Segments
+    {
+        return new Segments($this);
     }
 
     /** The account the key works in, and `mode`: test or live. */

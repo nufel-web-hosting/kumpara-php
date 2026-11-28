@@ -62,6 +62,88 @@ echo $invoice['invoiceNumber'], ' ', $invoice['kid'];
 
 **Alle beløp er i øre, som hele tall.** 149 kr = `14900`.
 
+### Referanser, levering og periode
+
+Alt valgfritt, og skrives på PDF-en der det finnes:
+
+```php
+$invoice = $kumpara->invoices()->create([
+    'customerId' => $customer['id'],
+    'orderReference' => 'PO-4500123',                          // Deres ordrenr. (står også i e-postens emne)
+    'projectReference' => 'Fjordveien 12',
+    'period' => ['start' => '2026-12-01', 'end' => '2026-12-31'],
+    'delivery' => ['name' => 'Byggeplass', 'address' => 'Fjordveien 12', 'postalCode' => '5004', 'city' => 'Bergen'],
+    'headerText' => 'Arbeid utført i desember etter avtale.',
+    'internalNote' => 'Bare for oss',                          // skrives aldri på fakturaen
+    'lines' => [
+        ['name' => 'Tømrerarbeid', 'quantity' => 7.5, 'unit' => 'time', 'unitPrice' => 95000, 'buyerItemRef' => 'BYGG-4410'],
+    ],
+    'externalRef' => 'ordre-1002',
+]);
+
+$kumpara->invoices()->list(['orderReference' => 'PO-4500123']);
+```
+
+Også `contractReference` og `accountingCost` (kontostreng). Se [dokumentasjonen](https://kumpara.no/docs#referanser-levering-og-periode).
+
+### Segmenter, egne felt og kundens standardverdier
+
+Segmenter (for eksempel Prosjekt og Avdeling) og egne felt (for eksempel Bestiller) setter kontoen opp i Kumpara under Innstillinger, Skjema. I koden bruker du nøklene deres:
+
+```php
+$kumpara->segments()->list();                                    // typene og verdiene, med nøkkel og kode
+$kumpara->segments()->saveValue('prosjekt', ['code' => '1001', 'name' => 'Fjordveien 12']);
+$kumpara->customFields();                                        // feltene, med nøkkel, type og valg
+
+// Kundens standardverdier fylles inn i tomme felt på nye fakturaer til kunden
+$customer = $kumpara->customers()->create([
+    'type' => 'company',
+    'name' => 'Fjord Bygg AS',
+    'orgNumber' => '923609016',
+    'buyerReference' => 'Kari Innkjøp',                         // blir «Deres ref.»
+    'paymentTermsDays' => 30,
+    'orderReferenceRequired' => true,                            // ingen faktura uten deres ordrenr.
+    'segments' => ['prosjekt' => '1001'],
+    'customFields' => ['bestiller' => 'Kari'],
+]);
+
+$invoice = $kumpara->invoices()->create([
+    'customerId' => $customer['id'],
+    'orderReference' => 'PO-4500123',
+    'segments' => ['prosjekt' => '1001', 'avdeling' => 'OSLO'],
+    'customFields' => ['km-stand' => '12500,5'],
+    'lines' => [['name' => 'Rørarbeid', 'quantity' => 3, 'unit' => 'time', 'unitPrice' => 95000]],
+    'externalRef' => 'ordre-1003',
+]);
+```
+
+`'customerDefaults' => false` på `create()` lar være å fylle inn kundens standardverdier. Felt kontoen krever (Skjema), gir `ValidationException` med `getField()` når de mangler.
+
+### Eksport og summer
+
+```php
+// Fakturalisten som CSV for Excel, med de samme filtrene som list()
+file_put_contents('fakturaer-2026.csv', $kumpara->invoices()->exportCsv(['from' => '2026-01-01', 'to' => '2026-12-31']));
+file_put_contents('linjer.csv', $kumpara->invoices()->exportCsv(['segments' => ['prosjekt' => '1001'], 'lines' => true]));
+
+// Fakturert, kreditert, betalt og utestående per prosjekt i år
+foreach ($kumpara->invoices()->sums('prosjekt')['rows'] as $row) {
+    echo $row['name'], ': ', $row['netIncText'], "\n";
+}
+```
+
+### EHF
+
+En faktura til en bedrift i ELMA sendes som EHF når du sender den (`'send' => true` eller `send($id)` uten e-post). Du gjør ingenting annet; svaret sier hvordan den gikk:
+
+```php
+$customer['receivesEhf'];          // true: fakturaer går som EHF, false: e-post, null: ikke sjekket ennå
+$invoice['channel'];               // 'email' eller 'ehf'
+$invoice['ehf']['status'];         // pending, queued, sending, delivered, failed eller test
+```
+
+En EHF må ha `yourRef` eller `orderReference`. Webhooken `invoice.delivered` sier fra når den er levert.
+
 Hvert kall gir `data`-delen av svaret fra API-et som en array. Feltene står i [dokumentasjonen](https://kumpara.no/docs).
 
 ## Kall
@@ -82,6 +164,11 @@ $kumpara->invoices()->markPaid(26, ['paidDate' => '2026-11-19']);
 $kumpara->invoices()->markUnpaid(26);
 $kumpara->invoices()->credit(26, 'Feil antall timer');   // kreditnota for hele fakturaen
 file_put_contents('faktura.pdf', $kumpara->invoices()->pdfContents(26));
+
+$kumpara->segments()->list();                            // segmenter og verdiene deres
+$kumpara->customFields();                                // kontoens egne felt
+$kumpara->invoices()->exportCsv(['filter' => 'paid']);   // CSV for Excel
+$kumpara->invoices()->sums('prosjekt');                  // summer per prosjekt i år
 ```
 
 ## Feil

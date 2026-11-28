@@ -21,6 +21,9 @@ try {
         'type' => 'person',
         'name' => 'Kari Nordmann',
         'email' => 'kari@example.no',
+        'address' => 'Storgata 1',              // an invoice needs the buyer's address (or org.nr. for a business)
+        'postalCode' => '0150',
+        'city' => 'Oslo',
         'externalRef' => 'example-customer-1',
     ]);
 
