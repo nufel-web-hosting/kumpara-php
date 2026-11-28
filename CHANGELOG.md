@@ -2,7 +2,7 @@
 
 All notable changes to this package. Versions follow [Semantic Versioning](https://semver.org).
 
-## [0.2.0] - unreleased
+## [0.2.0] - 2026-11-28
 
 - Order and invoice fields in the docblocks: `orderReference`, `projectReference`, `contractReference`,
   `accountingCost`, `delivery`, `period`, `headerText`, `internalNote`; list filters. Needs the API from 26.11.2026.
